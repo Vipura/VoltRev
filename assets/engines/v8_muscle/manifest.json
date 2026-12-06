@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "profileId": "v8_muscle",
+  "displayName": "V8 Muscle",
+  "sampleRate": 48000,
+  "channels": 2,
+  "loops": {
+    "on": [
+      { "rpm": 1000, "file": "on_1000.wav", "loopStartSamples": 0, "loopEndSamples": 96000 },
+      { "rpm": 2000, "file": "on_2000.wav", "loopStartSamples": 0, "loopEndSamples": 96000 },
+      { "rpm": 3000, "file": "on_3000.wav" },
+      { "rpm": 4500, "file": "on_4500.wav" },
+      { "rpm": 6000, "file": "on_6000.wav" }
+    ],
+    "off": [
+      { "rpm": 1000, "file": "off_1000.wav" },
+      { "rpm": 2000, "file": "off_2000.wav" },
+      { "rpm": 3000, "file": "off_3000.wav" },
+      { "rpm": 4500, "file": "off_4500.wav" },
+      { "rpm": 6000, "file": "off_6000.wav" }
+    ]
+  },
+  "oneShots": {
+    "ignition": ["ignition_01.wav"],
+    "shift": ["shift_01.wav", "shift_02.wav"],
+    "crackle": ["crackle_01.wav", "crackle_02.wav", "crackle_03.wav"],
+    "tapTest": ["click.wav"]
+  },
+  "tuning": {
+    "minSpeedRatio": 0.6,
+    "maxSpeedRatio": 1.6,
+    "crossfadeCurve": "equalPower",
+    "onOffBlendSmoothingMs": 80
+  }
+}

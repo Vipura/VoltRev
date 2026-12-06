@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "profileId": "v10_supercar",
+  "displayName": "V10 Supercar",
+  "sampleRate": 48000,
+  "channels": 2,
+  "loops": {
+    "on": [
+      { "rpm": 1000, "file": "on_1000.wav", "loopStartSamples": 0, "loopEndSamples": 96000 },
+      { "rpm": 2500, "file": "on_2500.wav", "loopStartSamples": 0, "loopEndSamples": 96000 },
+      { "rpm": 4500, "file": "on_4500.wav" },
+      { "rpm": 6500, "file": "on_6500.wav" },
+      { "rpm": 8500, "file": "on_8500.wav" }
+    ],
+    "off": [
+      { "rpm": 1000, "file": "off_1000.wav" },
+      { "rpm": 2500, "file": "off_2500.wav" },
+      { "rpm": 4500, "file": "off_4500.wav" },
+      { "rpm": 6500, "file": "off_6500.wav" },
+      { "rpm": 8500, "file": "off_8500.wav" }
+    ]
+  },
+  "oneShots": {
+    "ignition": ["ignition_01.wav"],
+    "shift": ["shift_01.wav", "shift_02.wav"],
+    "crackle": ["crackle_01.wav", "crackle_02.wav"],
+    "tapTest": ["click.wav"]
+  },
+  "tuning": {
+    "minSpeedRatio": 0.6,
+    "maxSpeedRatio": 1.6,
+    "crossfadeCurve": "equalPower",
+    "onOffBlendSmoothingMs": 80
+  }
+}
