@@ -1,0 +1,39 @@
+name: voltrev
+description: "Ultra-low-latency wired engine sound simulator for EVs, PHEVs, and gas cars."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_soloud: ^4.1.7
+  audio_session: ^0.2.4
+  sensors_plus: ^7.1.1
+  geolocator: ^14.1.2
+  usb_serial: ^0.6.0
+  flutter_reactive_ble: ^5.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/engines/v10_supercar/
+    - assets/engines/v8_muscle/
+    - assets/engines/turbo_i4/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon_1024.png"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground_1024.png"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_background: "assets/icon/app_icon_background_1024.png"
+  remove_alpha_ios: true
