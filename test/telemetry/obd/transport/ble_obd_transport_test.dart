@@ -326,5 +326,38 @@ void main() {
         await fakeBle.close();
       },
     );
+
+    test(
+      'denies scan and connect cleanly when Android BLE runtime permissions are refused',
+      () async {
+        final fakeBle = _FakeReactiveBle();
+        final transport = BleObdTransport(
+          ble: fakeBle,
+          ensurePermissions: () async => false,
+        );
+
+        final found = await transport.scanDevices(
+          timeout: const Duration(milliseconds: 50),
+        );
+        expect(found, isEmpty);
+        expect(transport.currentStatus, ObdConnectionStatus.error);
+        expect(transport.lastError, contains('Bluetooth permission denied'));
+
+        await expectLater(
+          () => transport.connect(
+            const ObdDeviceDescriptor(
+              id: 'BLE-OBD-1',
+              name: 'Veepeak BLE+',
+              transportKind: ObdTransportKind.ble,
+            ),
+          ),
+          throwsA(isA<StateError>()),
+        );
+        expect(fakeBle.activeConnectionListeners, 0);
+
+        await transport.dispose();
+        await fakeBle.close();
+      },
+    );
   });
 }

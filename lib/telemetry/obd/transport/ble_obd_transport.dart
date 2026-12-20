@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
 import 'ble_characteristic_selector.dart';
 import 'obd_transport.dart';
 
-/// iOS wireless Bluetooth LE GATT OBD-II transport backed by
+/// Wireless Bluetooth LE GATT OBD-II transport (iOS & Android) backed by
 /// `flutter_reactive_ble ^5.5.0` (BSD-3-Clause).
 ///
 /// Discovers UART-style write+notify characteristics generically across
@@ -16,10 +17,17 @@ import 'obd_transport.dart';
 /// `writeWithoutResponse` for lowest latency, and chunks writes cleanly for
 /// 20-byte ATT payloads.
 class BleObdTransport implements ObdTransport {
-  BleObdTransport({FlutterReactiveBle? ble})
-    : _ble = ble ?? FlutterReactiveBle() {
+  BleObdTransport({
+    FlutterReactiveBle? ble,
+    Future<bool> Function()? ensurePermissions,
+  }) : _ble = ble ?? FlutterReactiveBle(),
+       _ensurePermissions = ensurePermissions {
     _bleStatusSub = _ble.statusStream.listen(_onBleRadioStatus);
   }
+
+  static const MethodChannel _permissionsChannel = MethodChannel(
+    'com.voltrev/ble_permissions',
+  );
 
   static const int defaultAttPayloadBytes = 20;
   static const int requestedMtuBytes = 185;
@@ -38,6 +46,7 @@ class BleObdTransport implements ObdTransport {
   ];
 
   final FlutterReactiveBle _ble;
+  final Future<bool> Function()? _ensurePermissions;
 
   final StreamController<ObdConnectionStatus> _statusController =
       StreamController<ObdConnectionStatus>.broadcast();
@@ -119,6 +128,29 @@ class BleObdTransport implements ObdTransport {
     }
   }
 
+  Future<bool> _requestAndroidBlePermissionsIfNeeded() async {
+    final override = _ensurePermissions;
+    if (override != null) {
+      return override();
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return true;
+    }
+    try {
+      final granted = await _permissionsChannel.invokeMethod<bool>(
+        'ensureBlePermissions',
+      );
+      return granted ?? true;
+    } on MissingPluginException {
+      return true;
+    } on FlutterError {
+      // Headless unit test without ServicesBinding initialized.
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Waits briefly when CoreBluetooth starts in [BleStatus.unknown] on iOS
   /// cold launch so scan/connect calls do not fail before the radio settles.
   Future<BleStatus> _waitForSettledBleStatus({
@@ -147,6 +179,18 @@ class BleObdTransport implements ObdTransport {
     await _scanSub?.cancel();
     _scanSub = null;
     if (_isDisposed || scanGen != _scanGeneration) {
+      return const <ObdDeviceDescriptor>[];
+    }
+
+    final hasPermissions = await _requestAndroidBlePermissionsIfNeeded();
+    if (_isDisposed || scanGen != _scanGeneration) {
+      return const <ObdDeviceDescriptor>[];
+    }
+    if (!hasPermissions) {
+      _setStatus(
+        ObdConnectionStatus.error,
+        error: messageForBleStatus(BleStatus.unauthorized),
+      );
       return const <ObdDeviceDescriptor>[];
     }
 
@@ -233,6 +277,14 @@ class BleObdTransport implements ObdTransport {
     if (_isDisposed) return;
 
     final gen = ++_connectGeneration;
+    final hasPermissions = await _requestAndroidBlePermissionsIfNeeded();
+    if (_isDisposed || gen != _connectGeneration) return;
+    if (!hasPermissions) {
+      final err = messageForBleStatus(BleStatus.unauthorized)!;
+      _setStatus(ObdConnectionStatus.error, error: err);
+      throw StateError(err);
+    }
+
     final settledStatus = await _waitForSettledBleStatus();
     if (_isDisposed || gen != _connectGeneration) return;
     final statusError = messageForBleStatus(settledStatus);

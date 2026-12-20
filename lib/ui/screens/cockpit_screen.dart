@@ -142,6 +142,12 @@ class CockpitScreen extends StatelessWidget {
                                   onShiftDown: controller.shiftDown,
                                   onShiftUp: controller.shiftUp,
                                   onToggleAutoShift: controller.toggleAutoShift,
+                                  onSelectTransportKind:
+                                      controller.canSwitchObdTransport
+                                      ? (kind) => unawaited(
+                                          controller.setObdTransportKind(kind),
+                                        )
+                                      : null,
                                 );
                               },
                             );

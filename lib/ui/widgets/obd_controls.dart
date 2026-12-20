@@ -22,6 +22,7 @@ class ObdControls extends StatelessWidget {
     required this.onShiftDown,
     required this.onShiftUp,
     required this.onToggleAutoShift,
+    this.onSelectTransportKind,
     super.key,
   });
 
@@ -36,6 +37,7 @@ class ObdControls extends StatelessWidget {
   final VoidCallback onShiftDown;
   final VoidCallback onShiftUp;
   final VoidCallback onToggleAutoShift;
+  final ValueChanged<ObdTransportKind>? onSelectTransportKind;
 
   static String _transportLabel(ObdTransportKind kind) => switch (kind) {
     ObdTransportKind.usbSerial => 'USB',
@@ -84,10 +86,16 @@ class ObdControls extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              _MetaBadge(
-                label: _transportLabel(diagnostics.transportKind),
-                color: CockpitTheme.accentCyan,
-              ),
+              if (onSelectTransportKind != null)
+                _TransportToggle(
+                  activeKind: diagnostics.transportKind,
+                  onSelect: onSelectTransportKind!,
+                )
+              else
+                _MetaBadge(
+                  label: _transportLabel(diagnostics.transportKind),
+                  color: CockpitTheme.accentCyan,
+                ),
               const SizedBox(width: 6),
               _MetaBadge(
                 label: _connectionLabel(diagnostics.status),
@@ -408,7 +416,7 @@ class ObdControls extends StatelessWidget {
                         Expanded(
                           child: Text(
                             isBle
-                                ? 'BLE OBD-II ADAPTERS (iOS)'
+                                ? 'BLE OBD-II ADAPTERS'
                                 : 'USB-SERIAL OBD-II ADAPTERS (ANDROID)',
                             style: const TextStyle(
                               fontSize: 13,
@@ -572,6 +580,59 @@ class ObdControls extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _TransportToggle extends StatelessWidget {
+  const _TransportToggle({required this.activeKind, required this.onSelect});
+
+  final ObdTransportKind activeKind;
+  final ValueChanged<ObdTransportKind> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: CockpitTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: CockpitTheme.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _chip('USB', ObdTransportKind.usbSerial),
+          _chip('BLE', ObdTransportKind.ble),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, ObdTransportKind kind) {
+    final active = activeKind == kind;
+    return InkWell(
+      onTap: active ? null : () => onSelect(kind),
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: active
+              ? CockpitTheme.accentCyan.withValues(alpha: 0.22)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+            color: active
+                ? CockpitTheme.accentCyan
+                : CockpitTheme.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }

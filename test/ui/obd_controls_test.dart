@@ -136,5 +136,43 @@ void main() {
         expect(find.text('SIM RPM'), findsNothing);
       },
     );
+
+    testWidgets(
+      'Android USB/BLE transport toggle lets user switch to BLE OBD-II mode',
+      (tester) async {
+        ObdTransportKind? selectedKind;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CockpitTheme.buildThemeData(),
+            home: Scaffold(
+              body: ObdControls(
+                diagnostics: const ObdDiagnostics(
+                  status: ObdConnectionStatus.disconnected,
+                  transportKind: ObdTransportKind.usbSerial,
+                ),
+                discoveredDevices: const <ObdDeviceDescriptor>[],
+                autoShiftEnabled: true,
+                onScanAdapters: ({bool includeAllDevices = false}) async =>
+                    const <ObdDeviceDescriptor>[],
+                onConnectAdapter: (_) {},
+                onDisconnectAdapter: () {},
+                onToggleDirectRpm: (_) {},
+                onShiftDown: () {},
+                onShiftUp: () {},
+                onToggleAutoShift: () {},
+                onSelectTransportKind: (kind) => selectedKind = kind,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('USB'), findsOneWidget);
+        expect(find.text('BLE'), findsOneWidget);
+
+        await tester.tap(find.text('BLE'));
+        await tester.pump();
+        expect(selectedKind, ObdTransportKind.ble);
+      },
+    );
   });
 }

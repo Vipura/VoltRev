@@ -307,6 +307,16 @@ class AppController {
     _obdSource.setUseDirectRpm(enabled);
   }
 
+  /// True on Android where both wired USB-serial and wireless BLE OBD-II
+  /// adapters are supported.
+  bool get canSwitchObdTransport => _obdSource.canSwitchTransport;
+
+  /// Switches Android OBD-II transport between USB-serial and BLE.
+  Future<void> setObdTransportKind(ObdTransportKind kind) async {
+    if (_isDisposed) return;
+    await _obdSource.setTransportKind(kind);
+  }
+
   /// Triggers 1-tap stationary mount orientation calibration on the active source.
   Future<void> calibrateMount() async {
     if (_isDisposed) return;

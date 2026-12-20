@@ -80,6 +80,7 @@ class ObdTelemetrySource implements TelemetrySource {
   ObdTelemetrySource({
     ObdTransport? transport,
     TargetPlatform? platformOverride,
+    ObdTransportKind? initialTransportKind,
     TelemetrySource? fallbackSensorSource,
     ObdDeviceStore? deviceStore,
     Duration pollInterval = Duration.zero,
@@ -88,9 +89,12 @@ class ObdTelemetrySource implements TelemetrySource {
     Duration pollTimeout = const Duration(milliseconds: 500),
     List<Duration>? reconnectBackoffDelays,
     int Function()? clockMicros,
-  }) : _guarded = ObdTransportFactory.createGuarded(
+  }) : _platformOverride = platformOverride,
+       _hasCustomTransportOverride = transport != null,
+       _guarded = ObdTransportFactory.createGuarded(
          transportOverride: transport,
          platformOverride: platformOverride,
+         preferredKind: initialTransportKind,
        ),
        _fallbackSensorSource = fallbackSensorSource,
        _deviceStore = deviceStore ?? LocalFileObdDeviceStore(),
@@ -123,7 +127,9 @@ class ObdTelemetrySource implements TelemetrySource {
     milliseconds: 100,
   );
 
-  final GuardedObdTransport _guarded;
+  final TargetPlatform? _platformOverride;
+  final bool _hasCustomTransportOverride;
+  GuardedObdTransport _guarded;
   final TelemetrySource? _fallbackSensorSource;
   final ObdDeviceStore _deviceStore;
   final Duration _pollInterval;
@@ -176,6 +182,82 @@ class ObdTelemetrySource implements TelemetrySource {
   ObdDeviceDescriptor? get selectedDevice => _selectedDevice;
   ObdDeviceDescriptor? get rememberedDevice => _rememberedDevice;
   ObdTransportKind get transportKind => _guarded.kind;
+
+  /// True on Android when no custom test transport override is injected,
+  /// allowing the user to switch between wired USB-serial and wireless BLE.
+  bool get canSwitchTransport =>
+      !_hasCustomTransportOverride &&
+      (_platformOverride ?? defaultTargetPlatform) == TargetPlatform.android;
+
+  /// Switches the active Android OBD-II transport between [ObdTransportKind.usbSerial]
+  /// and [ObdTransportKind.ble], cleanly tearing down any active worker/link
+  /// and enforcing the shared read-only allow-list on the new transport.
+  Future<void> setTransportKind(ObdTransportKind nextKind) async {
+    if (_isDisposed || !canSwitchTransport) return;
+    if (nextKind != ObdTransportKind.usbSerial &&
+        nextKind != ObdTransportKind.ble) {
+      return;
+    }
+    if (nextKind == _guarded.kind) return;
+
+    final gen = ++_sessionGeneration;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _disconnectedByRadioError = false;
+    _explicitlyDisconnected = false;
+    _reconnectAttempts = 0;
+
+    await _disposeWorker();
+    await _statusSub?.cancel();
+    _statusSub = null;
+    await _guarded.disconnect();
+    await _guarded.dispose();
+    if (_isDisposed || gen != _sessionGeneration) return;
+
+    _guarded = ObdTransportFactory.createGuarded(
+      platformOverride: _platformOverride,
+      preferredKind: nextKind,
+    );
+    _selectedDevice = null;
+    _rememberedDevice = null;
+    _initResult = null;
+    _discoveredDevices.value = const <ObdDeviceDescriptor>[];
+    _smoother.reset();
+
+    if (_isRunning) {
+      _statusSub = _guarded.statusStream.listen(_onTransportStatus);
+    }
+
+    _diagnostics.value = ObdDiagnostics(
+      status: ObdConnectionStatus.disconnected,
+      transportKind: _guarded.kind,
+      useDirectRpm: _useDirectRpm.value,
+      pollRateHzByTransport: Map<ObdTransportKind, double>.unmodifiable(
+        _pollRatesByTransport,
+      ),
+      statusMessage: nextKind == ObdTransportKind.ble
+          ? 'Scan to pick a BLE OBD-II adapter'
+          : 'Select a USB-serial OBD-II adapter',
+    );
+    _calibrationState.value = const CalibrationState.uncalibrated(
+      'Connect OBD-II adapter',
+    );
+
+    if (!_isRunning) return;
+
+    final remembered = await _deviceStore.loadLastDevice(_guarded.kind);
+    if (_isDisposed || !_isRunning || gen != _sessionGeneration) return;
+    if (remembered != null) {
+      _rememberedDevice = remembered;
+      _selectedDevice = remembered;
+      _publishDiagnostics(
+        status: _diagnostics.value.status,
+        rememberedDevice: remembered,
+        message: 'Remembered ${remembered.name} — connecting...',
+      );
+      unawaited(connectDevice(remembered));
+    }
+  }
 
   /// Enables or disables direct real-RPM tracking (when ECU supports PID 0x0C).
   void setUseDirectRpm(bool enabled) {
